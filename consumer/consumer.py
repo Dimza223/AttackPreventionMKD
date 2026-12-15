@@ -1,7 +1,9 @@
 
 import json
+from consumer.correlation import correlate_event
 
 from shared.rabbitmq_connection import create_connection
+
 
 
 def process_event(channel, method, properties, body):
@@ -11,8 +13,11 @@ def process_event(channel, method, properties, body):
         if not isinstance(event, dict) or "event_id" not in event:
             raise ValueError("Invalid event structure")
 
+        alert = correlate_event(event)
+
     except ValueError as error:
         print("Invalid message:", error)
+
         channel.basic_reject(
             delivery_tag=method.delivery_tag,
             requeue=False
@@ -22,6 +27,12 @@ def process_event(channel, method, properties, body):
     print("\nNew event received:")
     print("Routing key:", method.routing_key)
     print(json.dumps(event, indent=4))
+
+    if alert:
+        print("\n================================")
+        print("SECURITY ALERT!")
+        print(json.dumps(alert, indent=4))
+        print("================================\n")
 
     channel.basic_ack(
         delivery_tag=method.delivery_tag
